@@ -26,8 +26,11 @@ resource "aws_eks_cluster" "eks" {
   role_arn = aws_iam_role.eks.arn
 
   vpc_config {
-    endpoint_private_access = false
+    # Nodes and pods reach the API privately inside the VPC; the public endpoint
+    # is only open to the admin IP (kubectl / terraform helm provider).
+    endpoint_private_access = true
     endpoint_public_access  = true
+    public_access_cidrs     = ["181.121.51.178/32"]
 
     subnet_ids = data.terraform_remote_state.vpc.outputs.private_subnet_ids
   }

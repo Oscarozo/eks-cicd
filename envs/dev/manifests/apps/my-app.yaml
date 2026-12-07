@@ -13,9 +13,9 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: git@github.com:Oscarozo/example-cicd-app.git
-    targetRevision: HEAD
-    path: envs/dev/my-app
+    repoURL: git@github.com:Oscarozo/eks-cicd.git
+    targetRevision: main
+    path: envs/dev/manifests/my-app
   destination:
     server: https://kubernetes.default.svc
   syncPolicy:
