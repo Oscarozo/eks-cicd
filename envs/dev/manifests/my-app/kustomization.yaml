@@ -4,6 +4,6 @@ replicas:
   count: 2
 images:
 - name: 987470857043.dkr.ecr.us-east-1.amazonaws.com/oscarozo/example-cicd-app
-  newTag: v0.1.2
+  newTag: v0.1.3
 resources:
 - ../../../manifests-base
