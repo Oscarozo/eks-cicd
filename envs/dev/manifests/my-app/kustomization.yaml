@@ -1,0 +1,10 @@
+---
+namespace: my-app
+replicas:
+- name: my-app
+  count: 2
+images:
+- name: 987470857043.dkr.ecr.us-east-1.amazonaws.com/oscarozo/example-cicd-app
+  newTag: v0.1.1
+resources:
+- ../../../manifests-base

@@ -1,0 +1,48 @@
+# --- Terraform ---
+# Downloaded providers and modules (recreated by `terraform init`)
+**/.terraform/*
+
+# State files: can contain sensitive values. Remote state lives in S3.
+# Note: s3/ uses local state (it creates the state bucket) - back it up somewhere safe.
+*.tfstate
+*.tfstate.*
+
+# Crash logs
+crash.log
+crash.*.log
+
+# Saved plans (may contain sensitive values)
+*.tfplan
+*.plan
+tfplan
+
+# Local overrides
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# CLI config
+.terraformrc
+terraform.rc
+
+# Secret variable files (the regular *.tfvars here hold no secrets and ARE committed)
+*.secret.tfvars
+*.auto.tfvars
+
+# Keep the dependency lock files
+!.terraform.lock.hcl
+
+# --- Secrets / credentials ---
+.env
+.env.*
+*.pem
+*.key
+kubeconfig*
+
+# --- OS / editors ---
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
