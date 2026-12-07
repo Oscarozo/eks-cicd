@@ -4,10 +4,6 @@ kind: Application
 metadata:
   name: my-app
   namespace: argocd
-  annotations:
-    argocd-image-updater.argoproj.io/image-list: 987470857043.dkr.ecr.us-east-1.amazonaws.com/oscarozo/example-cicd-app
-    argocd-image-updater.argoproj.io/users.update-strategy: semver
-    argocd-image-updater.argoproj.io/write-back-method: git
   finalizers:
   - resources-finalizer.argocd.argoproj.io/foreground
 spec:

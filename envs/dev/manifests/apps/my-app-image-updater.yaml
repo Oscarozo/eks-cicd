@@ -1,0 +1,23 @@
+---
+# Argo CD Image Updater (v1.x) config: watches ECR for new vX.Y.Z tags of the app image
+# and commits the newest one to envs/dev/manifests/my-app/kustomization.yaml (images.newTag).
+# Argo CD then syncs the my-app Application to deploy it.
+apiVersion: argocd-image-updater.argoproj.io/v1alpha1
+kind: ImageUpdater
+metadata:
+  name: my-app
+  namespace: argocd
+spec:
+  applicationRefs:
+  - namePattern: my-app
+    commonUpdateSettings:
+      updateStrategy: semver
+      allowTags: "regexp:^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    writeBackConfig:
+      method: git # reuses the Argo CD repo credentials (deploy key needs write access)
+      gitConfig:
+        branch: main
+        writeBackTarget: kustomization
+    images:
+    - alias: my-app
+      imageName: 987470857043.dkr.ecr.us-east-1.amazonaws.com/oscarozo/example-cicd-app
