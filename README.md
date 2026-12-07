@@ -123,9 +123,90 @@ Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`) and `envs/dev/dev.tfvars
 
 1. `s3` → `iam` → `ecr` (global, once)
 2. `envs/dev/vpc` → `envs/dev/eks`
-3. Add the Argo CD repository secret (SSH deploy key for this repo, **with write access** for the Image Updater)
-4. `kubectl apply` the root Application `apps-dev` (path `envs/dev/manifests/apps`)
+3. Create the Argo CD repository secret (see below)
+4. Create the root Argo CD Application `apps-dev` (see below)
 
 After that, Argo CD manages everything under `envs/dev/manifests/`.
+
+### Manual step: repository secret and root Application
+
+Terraform installs Argo CD but **does not** create these two resources. They have to be applied by hand with
+`kubectl` once the cluster is up, using manifests like the ones below. They are kept **outside this repo**
+because the secret holds a private key, and the root Application is what bootstraps Argo CD to read this repo.
+
+**1. Repository secret.** Lets Argo CD clone this repo and lets the Image Updater push tag updates to it.
+
+```bash
+# Generate a key just for this repo (no passphrase)
+ssh-keygen -t ed25519 -C "argocd-eks-cicd" -N "" -f ~/.ssh/argocd-eks-cicd
+```
+
+Add `~/.ssh/argocd-eks-cicd.pub` in GitHub → this repo → Settings → Deploy keys, with **Allow write access**
+checked. Then create the secret (e.g. `repo-secret.yml`):
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: eks-cicd-repo
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository   # Argo CD only picks up secrets with this label
+type: Opaque
+stringData:
+  type: git
+  url: git@github.com:Oscarozo/eks-cicd.git      # must match the repoURL of the Applications
+  sshPrivateKey: |
+    -----BEGIN OPENSSH PRIVATE KEY-----
+    <contents of ~/.ssh/argocd-eks-cicd>
+    -----END OPENSSH PRIVATE KEY-----
+  insecure: "false"
+  enableLfs: "true"
+```
+
+> ⚠️ Never commit this file with the real key in it.
+
+**2. Root Application (app of apps).** Points Argo CD at `envs/dev/manifests/apps`. Every Application and
+ImageUpdater in that folder is then created automatically (e.g. `application.yml`):
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: apps-dev
+  namespace: argocd
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io/foreground
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:Oscarozo/eks-cicd.git
+    targetRevision: HEAD
+    path: envs/dev/manifests/apps
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+    - Validate=true
+    - CreateNamespace=false
+    - PrunePropagationPolicy=foreground
+    - PruneLast=true
+```
+
+Apply both, secret first:
+
+```bash
+kubectl apply -f repo-secret.yml
+kubectl apply -f application.yml
+```
+
+Check Argo CD's UI → Settings → Repositories: the connection should show **Successful**.
+
+> If the cluster is recreated (e.g. `terraform destroy` + `apply` of `envs/dev/eks`), these two resources
+> must be applied again.
 
 > The Image Updater commits to `main` in this repo on every release, so always `git pull` before making changes.
