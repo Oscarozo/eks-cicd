@@ -1,0 +1,65 @@
+name: Terraform checks
+
+on:
+  pull_request:
+  push:
+    branches:
+    - main
+    # Skips the Image Updater's commits, which only change the image tag
+    paths-ignore:
+    - envs/dev/manifests/**
+
+permissions:
+  contents: read
+
+env:
+  # Pinned by digest so the tools can't change without a commit here
+  TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  TFLINT_IMAGE: ghcr.io/terraform-linters/tflint:v0.66.0@sha256:65b9944a9274c4989492c1d79998c2801664bf8a55fddb4bd3a9e6d73a006ddc
+
+jobs:
+  # None of these checks need AWS access
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+
+    - name: Install Terraform
+      uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      with:
+        terraform_version: 1.12.2
+
+    - name: Check formatting
+      run: terraform fmt -check -diff -recursive
+
+    - name: Validate each folder
+      run: |
+        for dir in s3 iam ecr envs/dev/vpc envs/dev/eks; do
+          echo "== $dir"
+          terraform -chdir="$dir" init -backend=false -input=false > /dev/null
+          terraform -chdir="$dir" validate
+        done
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+
+    - name: Run TFLint
+      run: |
+        docker run --rm -v "$PWD:/data" --entrypoint sh "$TFLINT_IMAGE" \
+          -c 'tflint --init && tflint --recursive --config=/data/.tflint.hcl'
+
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+
+    # Covers the Terraform code and the Kubernetes manifests. Accepted findings are in .trivyignore.yml
+    - name: Scan configuration with Trivy
+      run: |
+        docker run --rm -v "$PWD:/src:ro" -w /src "$TRIVY_IMAGE" \
+          config --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yml .

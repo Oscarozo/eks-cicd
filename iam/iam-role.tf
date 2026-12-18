@@ -1,7 +1,8 @@
 locals {
   # github_repos entries can be "owner/repo" or, for repos whose OIDC subject includes IDs,
   # "owner@<owner_id>/repo@<repo_id>". The IDs are used in the trust policy and stripped for ECR.
-  github_subs = [for item in var.github_repos : "repo:${item}:ref:refs/heads/*"]
+  # Only workflows running on main can assume the role.
+  github_subs = [for item in var.github_repos : "repo:${item}:ref:refs/heads/main"]
   ecr_repos   = [for item in var.github_repos : "arn:aws:ecr:${var.region}:${data.aws_caller_identity.current.account_id}:repository/${lower(replace(item, "/@[0-9]+/", ""))}"]
 }
 
