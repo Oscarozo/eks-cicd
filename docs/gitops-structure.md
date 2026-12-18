@@ -50,6 +50,24 @@ To see exactly what Argo CD will apply:
 kubectl kustomize apps/my-app/overlays/dev
 ```
 
+## What it looks like in Argo CD
+
+Taken on 18 December 2026, after the `v0.1.5` release.
+
+**Both Applications.** Each one shows the folder it reads: `argocd/dev` and `apps/my-app/overlays/dev`.
+
+![Argo CD applications list, with apps-dev and my-app healthy and synced](images/argocd-applications.png)
+
+**The root Application, `apps-dev`.** It creates the `my-app` Application and its ImageUpdater. Its last sync is an older
+commit than `main` because the newer commits didn't change anything in its folder.
+
+![apps-dev resource tree, with an ImageUpdater and an Application](images/argocd-apps-dev.png)
+
+**The app, `my-app`.** Everything from the base, deployed by the Image Updater's commit. The older ReplicaSets have no pods
+and are kept as rollout history.
+
+![my-app resource tree, with namespace, service, deployment, HPA, PDB and two running pods](images/argocd-my-app.png)
+
 ## Common changes
 
 **Add an app to dev**
