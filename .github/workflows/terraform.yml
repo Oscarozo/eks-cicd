@@ -59,7 +59,15 @@ jobs:
       uses: actions/checkout@v5
 
     # Covers the Terraform code and the Kubernetes manifests. Accepted findings are in .trivyignore.yml
+    # Trivy downloads the Terraform modules from GitHub, which sometimes hangs, so a failed run is retried.
+    # Exit codes: 2 = findings (never retried), anything else but 0 = Trivy itself failed.
     - name: Scan configuration with Trivy
       run: |
-        docker run --rm -v "$PWD:/src:ro" -w /src "$TRIVY_IMAGE" \
-          config --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yml .
+        for attempt in 1 2 3; do
+          status=0
+          timeout --kill-after=10s 90s docker run --rm -v "$PWD:/src:ro" -w /src "$TRIVY_IMAGE" \
+            config --severity HIGH,CRITICAL --exit-code 2 --ignorefile .trivyignore.yml . || status=$?
+          if [ "$status" -eq 0 ] || [ "$status" -eq 2 ]; then exit "$status"; fi
+          echo "::warning::Trivy failed to run (exit code $status), attempt $attempt of 3"
+        done
+        exit 1
