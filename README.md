@@ -91,7 +91,7 @@ flowchart TD
     apps["envs/dev/manifests/apps/"]
     myapp["Application my-app"]
     iu["ImageUpdater my-app"]
-    overlay["envs/dev/manifests/my-app/<br/>kustomization.yml<br/>namespace, replicas, image tag"]
+    overlay["envs/dev/manifests/my-app/<br/>kustomization.yml<br/>namespace, image tag"]
     base["envs/manifests-base/<br/>deployment, service, namespace"]
     res["Namespace my-app<br/>Deployment my-app<br/>Service my-app (NLB)"]
 
@@ -114,7 +114,7 @@ flowchart TD
 | `envs/dev/vpc/` | VPC, public/private subnets, single NAT gateway |
 | `envs/dev/eks/` | EKS cluster, node group, Pod Identity, AWS Load Balancer Controller, Argo CD, Image Updater |
 | `envs/manifests-base/` | Base Kubernetes manifests for the app |
-| `envs/dev/manifests/my-app/` | Dev overlay (namespace, replicas, image tag updated by the Image Updater) |
+| `envs/dev/manifests/my-app/` | Dev overlay (namespace, image tag updated by the Image Updater) |
 | `envs/dev/manifests/apps/` | Argo CD `Application` and `ImageUpdater` resources, deployed by the root app |
 
 Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`) and `envs/dev/dev.tfvars` (for `vpc`, `eks`).

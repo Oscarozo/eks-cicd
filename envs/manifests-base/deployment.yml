@@ -4,7 +4,7 @@ kind: Deployment
 metadata:
   name: my-app
 spec:
-  replicas: 1
+  # No replicas here: the HPA sets the count (see hpa.yml).
   selector:
     matchLabels:
       app: my-app
@@ -47,7 +47,7 @@ spec:
         # No CPU limit on purpose: it would throttle the app even when the node has idle CPU.
         resources:
           requests:
-            cpu: 50m
+            cpu: 100m # the HPA target is a percentage of this
             memory: 128Mi
           limits:
             memory: 256Mi

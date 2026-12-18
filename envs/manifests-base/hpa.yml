@@ -1,0 +1,21 @@
+---
+# Keeps average CPU near 70% of the pods' CPU request (100m, so about 70m per pod).
+# The HPA owns the replica count: don't set `replicas` in Git, or Argo CD will undo the scaling.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: my-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: my-app
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
