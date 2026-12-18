@@ -3,3 +3,7 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: default
+  labels:
+    # The AWS Load Balancer Controller adds a readiness gate to new pods here: a pod only
+    # becomes Ready once the NLB reports it healthy, so rollouts and drains wait for the NLB.
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled

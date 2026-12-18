@@ -15,6 +15,8 @@ spec:
     spec:
       # The app never calls the Kubernetes API, so don't mount a token for it.
       automountServiceAccountToken: false
+      # Must be longer than the preStop sleep, plus time for gunicorn to finish open requests.
+      terminationGracePeriodSeconds: 90
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001 # same UID as the Dockerfile
@@ -37,6 +39,11 @@ spec:
         ports:
         - name: http
           containerPort: 8080
+        # Keep serving while the NLB deregisters this pod and stops sending it new connections.
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: 60
         # No CPU limit on purpose: it would throttle the app even when the node has idle CPU.
         resources:
           requests:
