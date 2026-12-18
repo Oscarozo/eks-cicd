@@ -90,8 +90,8 @@ considers Ready. It also doesn't apply to rollouts.
 
 | Change | File | Effect |
 |---|---|---|
-| Pod readiness gate | `envs/manifests-base/namespace.yml` | A new pod is Ready only once the NLB reports it healthy |
-| 60 s `preStop` sleep, 90 s grace period | `envs/manifests-base/deployment.yml` | An old pod keeps serving while the NLB stops using it |
+| Pod readiness gate | `apps/my-app/base/namespace.yml` | A new pod is Ready only once the NLB reports it healthy |
+| 60 s `preStop` sleep, 90 s grace period | `apps/my-app/base/deployment.yml` | An old pod keeps serving while the NLB stops using it |
 | Two controller replicas and a PDB | `envs/dev/eks/lbc.tf` | A drain can't evict both at once |
 
 ```mermaid

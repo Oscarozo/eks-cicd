@@ -87,12 +87,12 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    root["Application apps-dev<br/>(applied once by hand)"]
-    apps["envs/dev/manifests/apps/"]
+    root["Application apps-dev<br/>argocd/bootstrap/dev.yml<br/>(applied once by hand)"]
+    apps["argocd/dev/"]
     myapp["Application my-app"]
     iu["ImageUpdater my-app"]
-    overlay["envs/dev/manifests/my-app/<br/>kustomization.yml<br/>namespace, image tag"]
-    base["envs/manifests-base/<br/>deployment, service, namespace"]
+    overlay["apps/my-app/overlays/dev/<br/>kustomization.yml<br/>namespace, image tag"]
+    base["apps/my-app/base/<br/>deployment, service, namespace,<br/>hpa, pdb"]
     res["Namespace my-app<br/>Deployment my-app<br/>Service my-app (NLB)"]
 
     root --> apps
@@ -113,9 +113,11 @@ flowchart TD
 | `ecr/` | ECR repositories, one per app, with a lifecycle rule keeping the last 30 tagged images |
 | `envs/dev/vpc/` | VPC, public/private subnets, single NAT gateway |
 | `envs/dev/eks/` | EKS cluster, node group, Pod Identity, AWS Load Balancer Controller, Argo CD, Image Updater |
-| `envs/manifests-base/` | Base Kubernetes manifests for the app |
-| `envs/dev/manifests/my-app/` | Dev overlay (namespace, image tag updated by the Image Updater) |
-| `envs/dev/manifests/apps/` | Argo CD `Application` and `ImageUpdater` resources, deployed by the root app |
+| `apps/my-app/base/` | Kubernetes manifests shared by every environment |
+| `apps/my-app/overlays/dev/` | What is specific to dev (namespace, image tag updated by the Image Updater) |
+| `argocd/bootstrap/dev.yml` | Root Application for dev, applied once by hand |
+| `argocd/dev/` | Argo CD `Application` and `ImageUpdater` resources, deployed by the root app |
+| `docs/` | One page per topic: [GitOps structure](docs/gitops-structure.md), [autoscaling](docs/autoscaling.md), [rollout postmortem](docs/postmortem-rollout-downtime.md) |
 
 Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`) and `envs/dev/dev.tfvars` (for `vpc`, `eks`).
 
@@ -126,13 +128,13 @@ Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`) and `envs/dev/dev.tfvars
 3. Create the Argo CD repository secret (see below)
 4. Create the root Argo CD Application `apps-dev` (see below)
 
-After that, Argo CD manages everything under `envs/dev/manifests/`.
+After that, Argo CD manages everything under `argocd/dev/` and `apps/`.
 
 ### Manual step: repository secret and root Application
 
 Terraform installs Argo CD but **does not** create these two resources. They have to be applied by hand with
-`kubectl` once the cluster is up, using manifests like the ones below. They are kept **outside this repo**
-because the secret holds a private key, and the root Application is what bootstraps Argo CD to read this repo.
+`kubectl` once the cluster is up. The secret is kept **outside this repo** because it holds a private key. The root
+Application is in this repo, but Argo CD can't read the repo until both exist.
 
 **1. Repository secret.** Lets Argo CD clone this repo and lets the Image Updater push tag updates to it.
 
@@ -166,42 +168,14 @@ stringData:
 
 > ⚠️ Never commit this file with the real key in it.
 
-**2. Root Application (app of apps).** Points Argo CD at `envs/dev/manifests/apps`. Every Application and
-ImageUpdater in that folder is then created automatically (e.g. `application.yml`):
-
-```yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: apps-dev
-  namespace: argocd
-  finalizers:
-  - resources-finalizer.argocd.argoproj.io/foreground
-spec:
-  project: default
-  source:
-    repoURL: git@github.com:Oscarozo/eks-cicd.git
-    targetRevision: HEAD
-    path: envs/dev/manifests/apps
-  destination:
-    server: https://kubernetes.default.svc
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-      allowEmpty: false
-    syncOptions:
-    - Validate=true
-    - CreateNamespace=false
-    - PrunePropagationPolicy=foreground
-    - PruneLast=true
-```
+**2. Root Application (app of apps).** [`argocd/bootstrap/dev.yml`](argocd/bootstrap/dev.yml) points Argo CD at
+`argocd/dev`. Every Application and ImageUpdater in that folder is then created automatically.
 
 Apply both, secret first:
 
 ```bash
-kubectl apply -f repo-secret.yml
-kubectl apply -f application.yml
+kubectl apply -f repo-secret.yml   # kept outside this repo
+kubectl apply -f argocd/bootstrap/dev.yml
 ```
 
 Check Argo CD's UI → Settings → Repositories: the connection should show **Successful**.
