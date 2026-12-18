@@ -15,7 +15,7 @@ flowchart LR
 
     subgraph GH[GitHub]
         app["example-cicd-app<br/>(app code)"]
-        gha["GitHub Actions<br/>build.yaml"]
+        gha["GitHub Actions<br/>build.yml"]
         gitops["eks-cicd<br/>(this repo)"]
     end
 
@@ -68,14 +68,14 @@ sequenceDiagram
     participant K8s as my-app pods
 
     Dev->>App: push to main
-    App->>GHA: trigger build.yaml
+    App->>GHA: trigger build.yml
     GHA->>GHA: assume IAM role via OIDC
     GHA->>App: create and push tag v0.1.N+1
     GHA->>ECR: build and push image :v0.1.N+1
     loop periodically
         IU->>ECR: list tags (semver, vX.Y.Z only)
     end
-    IU->>Repo: commit newTag: v0.1.N+1 to my-app/kustomization.yaml
+    IU->>Repo: commit newTag: v0.1.N+1 to my-app/kustomization.yml
     loop every ~3 min
         Argo->>Repo: poll for changes
     end
@@ -91,7 +91,7 @@ flowchart TD
     apps["envs/dev/manifests/apps/"]
     myapp["Application my-app"]
     iu["ImageUpdater my-app"]
-    overlay["envs/dev/manifests/my-app/<br/>kustomization.yaml<br/>namespace, replicas, image tag"]
+    overlay["envs/dev/manifests/my-app/<br/>kustomization.yml<br/>namespace, replicas, image tag"]
     base["envs/manifests-base/<br/>deployment, service, namespace"]
     res["Namespace my-app<br/>Deployment my-app<br/>Service my-app (NLB)"]
 

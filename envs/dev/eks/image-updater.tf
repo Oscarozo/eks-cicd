@@ -40,7 +40,7 @@ resource "helm_release" "updater" {
   create_namespace = true
   version          = "1.2.0"
 
-  values = [file("values/image-updater.yaml")]
+  values = [file("values/image-updater.yml")]
 
   depends_on = [helm_release.argocd]
 }

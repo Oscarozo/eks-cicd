@@ -4,6 +4,7 @@ kind: Kustomization
 metadata:
   name: arbitrary
 resources:
-- deployment.yaml
-- namespace.yaml
-- service.yaml
+- deployment.yml
+- namespace.yml
+- pdb.yml
+- service.yml

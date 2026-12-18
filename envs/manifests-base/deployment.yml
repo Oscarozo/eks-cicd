@@ -1,0 +1,76 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-app
+  template:
+    metadata:
+      labels:
+        app: my-app
+    spec:
+      # The app never calls the Kubernetes API, so don't mount a token for it.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001 # same UID as the Dockerfile
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Prefer one pod per node. ScheduleAnyway: if a node is lost, still run every replica on the other one.
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: my-app
+        matchLabelKeys:
+        - pod-template-hash # count only pods of the same release during a rolling update
+      containers:
+      - name: my-app
+        image: 987470857043.dkr.ecr.us-east-1.amazonaws.com/oscarozo/example-cicd-app
+        ports:
+        - name: http
+          containerPort: 8080
+        # No CPU limit on purpose: it would throttle the app even when the node has idle CPU.
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 3
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 3
+          periodSeconds: 5
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: http
+      volumes:
+      # gunicorn needs a writable /tmp for its worker heartbeat files
+      - name: tmp
+        emptyDir:
+          sizeLimit: 64Mi
