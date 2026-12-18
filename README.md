@@ -109,7 +109,7 @@ flowchart TD
 | Path | What it is |
 |---|---|
 | `s3/` | S3 bucket for Terraform remote state (uses **local** state, keep `terraform.tfstate` backed up) |
-| `iam/` | GitHub OIDC provider + `github-actions` role (push to this app's ECR repo only; trusted for any branch of the app repo) |
+| `iam/` | GitHub OIDC provider + `github-actions` role (push to this app's ECR repo only; trusted only for the app repo's `main` branch) |
 | `ecr/` | ECR repositories, one per app, with a lifecycle rule keeping the last 30 tagged images |
 | `envs/dev/vpc/` | VPC, public/private subnets, single NAT gateway |
 | `envs/dev/eks/` | EKS cluster, node group, Pod Identity, AWS Load Balancer Controller, Argo CD, Image Updater |
@@ -117,7 +117,7 @@ flowchart TD
 | `apps/my-app/overlays/dev/` | What is specific to dev (namespace, image tag updated by the Image Updater) |
 | `argocd/bootstrap/dev.yml` | Root Application for dev, applied once by hand |
 | `argocd/dev/` | Argo CD `Application` and `ImageUpdater` resources, deployed by the root app |
-| `docs/` | One page per topic: [GitOps structure](docs/gitops-structure.md), [autoscaling](docs/autoscaling.md), [rollout postmortem](docs/postmortem-rollout-downtime.md) |
+| `docs/` | One page per topic: [GitOps structure](docs/gitops-structure.md), [autoscaling](docs/autoscaling.md), [CI checks](docs/ci-checks.md), [rollout postmortem](docs/postmortem-rollout-downtime.md) |
 
 Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`) and `envs/dev/dev.tfvars` (for `vpc`, `eks`).
 

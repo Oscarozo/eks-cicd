@@ -1,0 +1,22 @@
+# Accepted findings for this dev environment. Each one needs a reason.
+misconfigurations:
+- id: AWS-0040
+  paths:
+  - envs/dev/eks/eks.tf
+  statement: The public API endpoint is needed for kubectl and Terraform from outside the VPC (there is no VPN).
+- id: AWS-0041
+  paths:
+  - envs/dev/eks/eks.tf
+  statement: Access is limited to a single admin IP (/32).
+- id: AWS-0039
+  paths:
+  - envs/dev/eks/eks.tf
+  statement: No customer managed KMS key in dev, to save cost. Use one in production.
+- id: AWS-0132
+  paths:
+  - s3/s3.tf
+  statement: The state bucket is encrypted with SSE-S3 (AES256). A customer managed key isn't worth the cost in dev.
+- id: AWS-0164
+  paths:
+  - terraform-aws-modules/vpc/aws/main.tf
+  statement: Only the public subnets assign public IPs. Nodes run in private subnets.
