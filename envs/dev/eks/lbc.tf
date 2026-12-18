@@ -52,7 +52,11 @@ resource "helm_release" "aws_lbc" {
       name  = "serviceAccount.name"
       value = "aws-load-balancer-controller"
       }, {
+      # Two replicas: pods in namespaces with readiness gates can't become Ready while the controller is down.
       name  = "replicaCount"
+      value = 2
+      }, {
+      name  = "podDisruptionBudget.maxUnavailable"
       value = 1
       }, {
       name  = "resources.requests.cpu"
