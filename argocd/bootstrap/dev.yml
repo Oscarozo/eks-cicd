@@ -1,8 +1,16 @@
+# Root Argo CD Application ("app of apps") for the dev cluster.
+# It watches argocd/dev and creates every Application and ImageUpdater found there,
+# so deploying a new app to dev only needs a file in that folder.
+#
+# Apply it once by hand after the repository secret, and again if the cluster is recreated
+# or this file changes (Argo CD doesn't manage this file itself):
+#   kubectl apply -f argocd/bootstrap/dev.yml
+# Deleting it also deletes everything it created, because of the finalizer below.
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: my-app
+  name: apps-dev
   namespace: argocd
   finalizers:
   - resources-finalizer.argocd.argoproj.io/foreground
@@ -11,7 +19,7 @@ spec:
   source:
     repoURL: git@github.com:Oscarozo/eks-cicd.git
     targetRevision: main
-    path: envs/dev/manifests/my-app
+    path: argocd/dev
   destination:
     server: https://kubernetes.default.svc
   syncPolicy:
