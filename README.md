@@ -115,7 +115,7 @@ flowchart TD
 | `ecr/` | ECR repositories, one per app, with a lifecycle rule keeping the last 30 tagged images |
 | `acm/` | HTTPS certificate for the app's hostname, validated through a DNS record in Cloudflare |
 | `envs/dev/vpc/` | VPC, public/private subnets, single NAT gateway |
-| `envs/dev/eks/` | EKS cluster, node group, Pod Identity, AWS Load Balancer Controller, Argo CD, Image Updater |
+| `envs/dev/eks/` | EKS cluster, node group, Pod Identity, AWS Load Balancer Controller, Argo CD, Image Updater, New Relic agents |
 | `apps/my-app/base/` | Kubernetes manifests shared by every environment |
 | `apps/my-app/overlays/dev/` | What is specific to dev (namespace, hostname, image tag updated by the Image Updater) |
 | `argocd/bootstrap/dev.yml` | Root Application for dev, applied once by hand |
@@ -127,7 +127,8 @@ Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`, `acm`) and `envs/dev/dev
 ## Setup order
 
 1. `s3` → `iam` → `ecr` → `acm` (global, once; `acm` also needs a DNS record, see below)
-2. `envs/dev/vpc` → `envs/dev/eks`
+2. `envs/dev/vpc` → `envs/dev/eks`. New Relic needs its license key Secret, see
+   [New Relic license key](#new-relic-license-key)
 3. Create the Argo CD repository secret (see below)
 4. Create the root Argo CD Application `apps-dev` (see below)
 5. Point the hostname to the new load balancer (see below)
@@ -186,6 +187,22 @@ Check Argo CD's UI → Settings → Repositories: the connection should show **S
 
 > If the cluster is recreated (e.g. `terraform destroy` + `apply` of `envs/dev/eks`), these two resources
 > must be applied again.
+
+### New Relic license key
+
+Terraform installs the New Relic agents, but the license key is added by hand so it never ends up in Git or in the
+Terraform state. Create it in New Relic under **API keys**, with type **Ingest - License**. Then run this and paste the key
+when asked (it isn't shown or saved in the shell history):
+
+```bash
+kubectl create namespace newrelic
+printf 'License key: '; read -rs NR_KEY; echo
+kubectl create secret generic newrelic-license -n newrelic --from-literal=licenseKey="$NR_KEY"
+unset NR_KEY
+```
+
+> On a new cluster, the agents can't start until this Secret exists, and `terraform apply` of `envs/dev/eks` gives up on
+> them after 5 minutes. Create the Secret as soon as the nodes are up, or run `apply` again afterwards.
 
 ### HTTPS and DNS
 
