@@ -26,7 +26,7 @@ The target is a percentage of the CPU **request**, not of the node or of a limit
 - **CPU request of 100m.** The first value, 50m, would have added pods at only 35m. The app uses little CPU (about
   0.17 ms per request in a local test), so a much higher request would rarely trigger scaling.
 - **No `replicas` in Git.** With `selfHeal` on, Argo CD would keep resetting the count to the value in Git.
-- **70%, not higher.** A new pod takes about 45 seconds to become Ready, because it waits for the load balancer's health
+- **70%, not higher.** A new pod takes about 30 seconds to become Ready, because it waits for the load balancer's health
   check (see the [postmortem](postmortem-rollout-downtime.md)). The running pods need spare capacity until then.
 - **No node autoscaler.** Six pods request 600m of CPU in total, which fits on the two existing nodes. Cluster Autoscaler
   or Karpenter would be needed if the maximum could outgrow them.
