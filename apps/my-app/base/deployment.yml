@@ -39,7 +39,7 @@ spec:
         ports:
         - name: http
           containerPort: 8080
-        # Keep serving while the NLB deregisters this pod and stops sending it new connections.
+        # Keep serving while the ALB deregisters this pod and stops sending it new connections.
         lifecycle:
           preStop:
             sleep:

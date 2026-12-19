@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
 - deployment.yml
 - hpa.yml
+- ingress.yml
 - namespace.yml
 - pdb.yml
 - service.yml

@@ -21,10 +21,11 @@ flowchart LR
 
     subgraph AWS["AWS (us-east-1)"]
         iam["IAM role github-actions<br/>(OIDC trust)"]
+        acm["ACM certificate"]
         ecr[("ECR<br/>oscarozo/example-cicd-app")]
 
         subgraph VPC
-            nlb["NLB :8080<br/>(public subnets)"]
+            alb["ALB :443<br/>(public subnets)"]
             nat["NAT gateway"]
 
             subgraph EKS["EKS cluster dev-main (private subnets)"]
@@ -47,10 +48,11 @@ flowchart LR
     argocd -- "pull manifests (deploy key)" --> gitops
     argocd -- "sync" --> pods
     pods -- "pull image (node role, via NAT)" --> ecr
-    lbc -- "creates / registers pod IPs" --> nlb
+    lbc -- "creates / registers pod IPs" --> alb
+    acm -- "TLS certificate" --> alb
 
-    user -- "HTTP :8080" --> nlb
-    nlb -- "TCP to pod IPs" --> pods
+    user -- "HTTPS :443" --> alb
+    alb -- "HTTP to pod IPs" --> pods
 ```
 
 ## Release flow
@@ -80,7 +82,7 @@ sequenceDiagram
         Argo->>Repo: poll for changes
     end
     Argo->>K8s: rolling update to :v0.1.N+1
-    Note over K8s: NLB sends traffic to new pods<br/>once /healthz passes
+    Note over K8s: ALB sends traffic to new pods<br/>once /healthz passes
 ```
 
 ## How Argo CD finds the app ("app of apps")
@@ -92,8 +94,8 @@ flowchart TD
     myapp["Application my-app"]
     iu["ImageUpdater my-app"]
     overlay["apps/my-app/overlays/dev/<br/>kustomization.yml<br/>namespace, image tag"]
-    base["apps/my-app/base/<br/>deployment, service, namespace,<br/>hpa, pdb"]
-    res["Namespace my-app<br/>Deployment my-app<br/>Service my-app (NLB)"]
+    base["apps/my-app/base/<br/>deployment, service, ingress,<br/>namespace, hpa, pdb"]
+    res["Namespace my-app<br/>Deployment my-app<br/>Service my-app<br/>Ingress my-app (ALB)"]
 
     root --> apps
     apps --> myapp
@@ -111,22 +113,24 @@ flowchart TD
 | `s3/` | S3 bucket for Terraform remote state (uses **local** state, keep `terraform.tfstate` backed up) |
 | `iam/` | GitHub OIDC provider + `github-actions` role (push to this app's ECR repo only; trusted only for the app repo's `main` branch) |
 | `ecr/` | ECR repositories, one per app, with a lifecycle rule keeping the last 30 tagged images |
+| `acm/` | HTTPS certificate for the app's hostname, validated through a DNS record in Cloudflare |
 | `envs/dev/vpc/` | VPC, public/private subnets, single NAT gateway |
 | `envs/dev/eks/` | EKS cluster, node group, Pod Identity, AWS Load Balancer Controller, Argo CD, Image Updater |
 | `apps/my-app/base/` | Kubernetes manifests shared by every environment |
-| `apps/my-app/overlays/dev/` | What is specific to dev (namespace, image tag updated by the Image Updater) |
+| `apps/my-app/overlays/dev/` | What is specific to dev (namespace, hostname, image tag updated by the Image Updater) |
 | `argocd/bootstrap/dev.yml` | Root Application for dev, applied once by hand |
 | `argocd/dev/` | Argo CD `Application` and `ImageUpdater` resources, deployed by the root app |
 | `docs/` | One page per topic: [GitOps structure](docs/gitops-structure.md), [autoscaling](docs/autoscaling.md), [CI checks](docs/ci-checks.md), [rollout postmortem](docs/postmortem-rollout-downtime.md) |
 
-Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`) and `envs/dev/dev.tfvars` (for `vpc`, `eks`).
+Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`, `acm`) and `envs/dev/dev.tfvars` (for `vpc`, `eks`).
 
 ## Setup order
 
-1. `s3` → `iam` → `ecr` (global, once)
+1. `s3` → `iam` → `ecr` → `acm` (global, once; `acm` also needs a DNS record, see below)
 2. `envs/dev/vpc` → `envs/dev/eks`
 3. Create the Argo CD repository secret (see below)
 4. Create the root Argo CD Application `apps-dev` (see below)
+5. Point the hostname to the new load balancer (see below)
 
 After that, Argo CD manages everything under `argocd/dev/` and `apps/`.
 
@@ -182,5 +186,27 @@ Check Argo CD's UI → Settings → Repositories: the connection should show **S
 
 > If the cluster is recreated (e.g. `terraform destroy` + `apply` of `envs/dev/eks`), these two resources
 > must be applied again.
+
+### HTTPS and DNS
+
+The AWS Load Balancer Controller creates an ALB from [`ingress.yml`](apps/my-app/base/ingress.yml). The ALB redirects
+HTTP to HTTPS, ends TLS with the ACM certificate that matches the Ingress host, and sends plain HTTP to the pods.
+
+DNS is in Cloudflare, so two records are added there by hand. Set both to **DNS only**:
+
+| Record | Points to | When |
+|---|---|---|
+| Validation CNAME | `terraform -chdir=acm output validation_record` | Once. Keep it, because ACM also uses it for renewals |
+| CNAME for the app's hostname | `kubectl get ingress my-app -n my-app` (ADDRESS) | Every time the load balancer is recreated |
+
+The certificate must show **Issued** in ACM before the app is deployed. Until then the controller can't create the ALB.
+
+```bash
+terraform -chdir=acm init -backend-config=../state.config
+terraform -chdir=acm apply -var-file=../global.tfvars -var-file=acm.tfvars
+```
+
+> Before destroying the cluster, delete the `apps-dev` Application and wait for the ALB to disappear. Terraform doesn't
+> know about the ALB, and a leftover one keeps costing money and blocks deleting the VPC.
 
 > The Image Updater commits to `main` in this repo on every release, so always `git pull` before making changes.

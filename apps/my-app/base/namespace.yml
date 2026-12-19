@@ -5,5 +5,5 @@ metadata:
   name: my-app
   labels:
     # The AWS Load Balancer Controller adds a readiness gate to new pods here: a pod only
-    # becomes Ready once the NLB reports it healthy, so rollouts and drains wait for the NLB.
+    # becomes Ready once the ALB reports it healthy, so rollouts and drains wait for the ALB.
     elbv2.k8s.aws/pod-readiness-gate-inject: enabled

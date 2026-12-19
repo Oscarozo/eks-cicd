@@ -8,3 +8,8 @@ images:
   newTag: v0.1.5
 resources:
 - ../../base
+patches:
+- path: ingress-host.yml
+  target:
+    kind: Ingress
+    name: my-app

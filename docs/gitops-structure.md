@@ -8,11 +8,12 @@ How the Kubernetes manifests in this repo are organised, and how Argo CD turns t
 apps/                         what each app is made of
   my-app/
     base/                     shared by every environment
-      deployment.yml  hpa.yml  namespace.yml  pdb.yml  service.yml
+      deployment.yml  hpa.yml  ingress.yml  namespace.yml  pdb.yml  service.yml
       kustomization.yml       lists the files above
     overlays/
       dev/
         kustomization.yml     base + what is specific to dev (image tag)
+        ingress-host.yml      hostname for dev
 
 argocd/                       what Argo CD deploys, and where
   bootstrap/
@@ -22,7 +23,7 @@ argocd/                       what Argo CD deploys, and where
     my-app-image-updater.yml  ImageUpdater: keep the image tag up to date
 ```
 
-Terraform stays in `s3/`, `iam/`, `ecr/` and `envs/dev/`.
+Terraform stays in `s3/`, `iam/`, `ecr/`, `acm/` and `envs/dev/`.
 
 ## How it works
 

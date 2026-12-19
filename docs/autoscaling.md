@@ -50,7 +50,7 @@ The target is a percentage of the CPU **request**, not of the node or of a limit
 kubectl get hpa my-app -n my-app -w      # in another terminal
 
 kubectl create deployment load --image=busybox --replicas=3 -- \
-  sh -c 'while true; do wget -q -O /dev/null http://my-app.my-app:8080/version; done'
+  sh -c 'while true; do wget -q -O /dev/null http://my-app.my-app/version; done'
 
 kubectl scale deployment load --replicas=8   # if CPU stays under 70%
 kubectl delete deployment load               # when finished
