@@ -117,7 +117,7 @@ flowchart TD
 | `envs/dev/vpc/` | VPC, public/private subnets, single NAT gateway |
 | `envs/dev/eks/` | EKS cluster, node group, Pod Identity, AWS Load Balancer Controller, Argo CD, Image Updater, New Relic agents |
 | `apps/my-app/base/` | Kubernetes manifests shared by every environment |
-| `apps/my-app/overlays/dev/` | What is specific to dev (namespace, hostname, image tag updated by the Image Updater) |
+| `apps/my-app/overlays/dev/` | What is specific to dev (namespace, hostname, APM name, image tag updated by the Image Updater) |
 | `argocd/bootstrap/dev.yml` | Root Application for dev, applied once by hand |
 | `argocd/dev/` | Argo CD `Application` and `ImageUpdater` resources, deployed by the root app |
 | `docs/` | One page per topic: [GitOps structure](docs/gitops-structure.md), [autoscaling](docs/autoscaling.md), [ALB and HTTPS](docs/alb-https.md), [CI checks](docs/ci-checks.md), [rollout postmortem](docs/postmortem-rollout-downtime.md) |
@@ -199,6 +199,16 @@ kubectl create namespace newrelic
 printf 'License key: '; read -rs NR_KEY; echo
 kubectl create secret generic newrelic-license -n newrelic --from-literal=licenseKey="$NR_KEY"
 unset NR_KEY
+```
+
+The app's own agent (APM) needs the same key in the `my-app` namespace, because pods can't read Secrets from other
+namespaces. Run this once Argo CD has created the namespace:
+
+```bash
+printf 'License key: '; read -rs NR_KEY; echo
+kubectl create secret generic newrelic-license -n my-app --from-literal=licenseKey="$NR_KEY"
+unset NR_KEY
+kubectl rollout restart deployment my-app -n my-app   # pods only read the key when they start
 ```
 
 > On a new cluster, the agents can't start until this Secret exists, and `terraform apply` of `envs/dev/eks` gives up on

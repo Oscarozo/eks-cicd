@@ -13,3 +13,7 @@ patches:
   target:
     kind: Ingress
     name: my-app
+- path: new-relic.yml
+  target:
+    kind: Deployment
+    name: my-app

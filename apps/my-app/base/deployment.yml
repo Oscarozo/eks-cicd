@@ -44,6 +44,19 @@ spec:
           preStop:
             sleep:
               seconds: 60
+        env:
+        - name: NEW_RELIC_APP_NAME
+          value: my-app # replaced by each overlay
+        # Created by hand, see "New Relic license key" in README.md. Optional: without it the app runs, just unmonitored.
+        - name: NEW_RELIC_LICENSE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: newrelic-license
+              key: licenseKey
+              optional: true
+        # The cluster's logging agent already sends the pod logs. Without this, every line would arrive twice.
+        - name: NEW_RELIC_APPLICATION_LOGGING_FORWARDING_ENABLED
+          value: "false"
         # No CPU limit on purpose: it would throttle the app even when the node has idle CPU.
         resources:
           requests:
