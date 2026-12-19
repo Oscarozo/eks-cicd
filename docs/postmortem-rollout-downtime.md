@@ -6,7 +6,11 @@
 | **Environment** | `dev-main`, a personal EKS project. Test traffic only, no real users |
 | **Impact** | About 30 seconds of failed requests during a routine rollout |
 | **Cause** | Kubernetes removed old pods before the load balancer was ready to use the new ones |
-| **Status** | Fixed and retested |
+| **Status** | Fixed and retested. Retested again on 19 December 2026, after moving to an ALB |
+
+> The incident happened with a Network Load Balancer (NLB). The app now uses an
+> [Application Load Balancer (ALB)](alb-https.md). The original text is unchanged, and the new results are in
+> [Retest with the ALB](#retest-with-the-alb).
 
 ## Summary
 
@@ -130,6 +134,39 @@ The cluster events show each part working:
 
 **The cost:** rollouts are slower. Each new pod now takes about 45 seconds to become Ready, instead of about 10.
 
+## Retest with the ALB
+
+On 19 December 2026 the NLB was replaced by an ALB with HTTPS. The fix doesn't depend on the type of load balancer, but
+the health check settings and the deregistration delay changed, so the rollout was tested again.
+
+**Method:** `kubectl rollout restart` while three loops called `https://lab.hospedajeysabel.lat/version`, with a 2-second
+timeout. Two opened a new connection for each request, and one reused its connection. Traffic continued until the old
+pods were completely gone.
+
+**Result: 1,095 requests in 2 min 25 s, no failures.** The slowest took 0.7 seconds, measured from a laptop outside AWS.
+
+| Time (UTC) | Event |
+|---|---|
+| 21:05:57 | First new pod created |
+| 21:06:08 | Its own readiness probe passes |
+| 21:06:28 | The ALB reports it healthy, so it becomes Ready. Only now is the first old pod told to stop |
+| 21:07:00 | The second new pod becomes Ready, and the second old pod is told to stop |
+| 21:08:00 | Both old pods are gone |
+
+| | NLB | ALB |
+|---|---|---|
+| Health checks needed | 3 passes, 10 s apart | 2 passes, 10 s apart |
+| New pod becomes Ready after | About 45 s | About 31 s |
+
+The old pods left the ALB about 30 seconds after they were told to stop, and kept serving for 60. That leaves about
+30 seconds of margin.
+
+**Not retested:** node drains, and losing a controller replica during a rollout.
+
+**What the test also showed:** before it, the running pods had no readiness gate. The controller only adds the gate when a
+pod is created, and only if the load balancer setup already exists. On a new cluster, the pods are created first. One
+`kubectl rollout restart` after the first deployment fixes it.
+
 ## Lessons learned
 
 - **"Healthy" depends on who you ask.** What matters to users is the load balancer's view, not only the pod's.
@@ -142,7 +179,9 @@ The cluster events show each part working:
 - [ ] **Add monitoring:** an external check on `/healthz` with an alert. This problem was found by hand.
 - [ ] **Keep the controller replicas on different nodes.** After the drains, both ended up on the same one, because the
       default rule is only a preference. Losing that node would pause NLB updates again.
-- [ ] **Tune the 60-second `preStop`.** It is a cautious starting value, not a measured one.
+- [ ] **Tune the 60-second `preStop`.** It is a cautious starting value. With the ALB, pods finished deregistering in about
+      30 seconds, so it could be shorter.
 - [ ] **Alert on pods without a readiness gate.** If the controller is down when a pod is created, the pod starts
-      without one and nothing blocks it.
+      without one and nothing blocks it. The same happens on the first deployment to a new cluster, as seen in the retest.
+- [ ] **Repeat the node drain test with the ALB.** Only the rollout was retested.
 - [ ] **Use more than one AZ in production.** This environment uses one to save cost, so it would not survive an AZ failure.
