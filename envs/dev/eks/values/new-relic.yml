@@ -1,0 +1,29 @@
+---
+global:
+  # Created by hand, see "New Relic license key" in README.md
+  customSecretName: newrelic-license
+  customSecretLicenseKey: licenseKey
+  region: US # use EU if the license key starts with "eu"
+  lowDataMode: true # fewer metrics, to stay inside the free data allowance
+
+# Node, pod and container metrics
+newrelic-infrastructure:
+  enabled: true
+  controlPlane:
+    enabled: false # AWS runs the EKS control plane, so there is nothing to collect on the nodes
+
+# State of deployments, pods, HPAs and so on
+kube-state-metrics:
+  enabled: true
+
+# Kubernetes events, such as failed probes and scaling
+nri-kube-events:
+  enabled: true
+
+# Pod logs
+newrelic-logging:
+  enabled: true
+
+# Adds the cluster, namespace and pod name to new pods, so the APM agent can link the app to the cluster
+nri-metadata-injection:
+  enabled: true
