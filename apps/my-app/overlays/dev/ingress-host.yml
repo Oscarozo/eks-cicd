@@ -1,0 +1,4 @@
+# Public hostname for dev. Must match app_domain in acm/acm.tfvars.
+- op: replace
+  path: /spec/rules/0/host
+  value: lab.hospedajeysabel.lat

@@ -1,17 +1,15 @@
 ---
+# Internal only: public traffic comes in through the ALB (see ingress.yml).
 apiVersion: v1
 kind: Service
 metadata:
   name: my-app
-  annotations:
-    service.beta.kubernetes.io/aws-load-balancer-type: external
-    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
-    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
 spec:
-  type: LoadBalancer
+  type: ClusterIP
   selector:
     app: my-app
   ports:
-  - protocol: TCP
-    port: 8080
+  - name: http
+    protocol: TCP
+    port: 80
     targetPort: http
