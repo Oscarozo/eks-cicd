@@ -1,0 +1,8 @@
+# Name of this environment's app in New Relic APM.
+# "test" makes the build fail if the order of the variables in deployment.yml ever changes.
+- op: test
+  path: /spec/template/spec/containers/0/env/0/name
+  value: NEW_RELIC_APP_NAME
+- op: replace
+  path: /spec/template/spec/containers/0/env/0/value
+  value: my-app-dev
