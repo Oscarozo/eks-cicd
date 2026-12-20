@@ -77,6 +77,10 @@ records are also manual, so the hostname must be updated whenever the ALB is rec
 | Certificate | Issued by Amazon, valid until 5 July 2027, eligible for automatic renewal |
 | Rollout under traffic | 1,095 requests, none failed ([details](postmortem-rollout-downtime.md#retest-with-the-alb)) |
 
+The app in a browser, over HTTPS:
+
+![The version page of the app, showing v0.1.7 on a purple background](images/app-version.png)
+
 ## Moving from the NLB
 
 Merging the change was enough: Argo CD synced it at 20:54:25 UTC. The controller deleted the NLB one second later, and

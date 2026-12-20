@@ -161,6 +161,9 @@ pods were completely gone.
 The old pods left the ALB about 30 seconds after they were told to stop, and kept serving for 60. That leaves about
 30 seconds of margin.
 
+**A real release behaved the same.** Later that day, `v0.1.6` was released through the whole pipeline while the same three
+loops ran: 2,593 requests, no failures. It took 4 min 48 s from merging the pull request to both new pods serving.
+
 **Not retested:** node drains, and losing a controller replica during a rollout.
 
 **What the test also showed:** before it, the running pods had no readiness gate. The controller only adds the gate when a

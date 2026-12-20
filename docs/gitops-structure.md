@@ -14,6 +14,7 @@ apps/                         what each app is made of
       dev/
         kustomization.yml     base + what is specific to dev (image tag)
         ingress-host.yml      hostname for dev
+        new-relic.yml         app name in New Relic for dev
 
 argocd/                       what Argo CD deploys, and where
   bootstrap/
@@ -53,7 +54,7 @@ kubectl kustomize apps/my-app/overlays/dev
 
 ## What it looks like in Argo CD
 
-Taken on 18 December 2026, after the `v0.1.5` release.
+The first two were taken on 18 December 2026, after the `v0.1.5` release. The third is from 19 December, after `v0.1.7`.
 
 **Both Applications.** Each one shows the folder it reads: `argocd/dev` and `apps/my-app/overlays/dev`.
 
@@ -67,7 +68,7 @@ commit than `main` because the newer commits didn't change anything in its folde
 **The app, `my-app`.** Everything from the base, deployed by the Image Updater's commit. The older ReplicaSets have no pods
 and are kept as rollout history.
 
-![my-app resource tree, with namespace, service, deployment, HPA, PDB and two running pods](images/argocd-my-app.png)
+![my-app resource tree, with namespace, service, deployment, HPA, ingress, PDB and two running pods](images/argocd-my-app.png)
 
 ## Common changes
 

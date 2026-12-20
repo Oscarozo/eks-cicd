@@ -51,6 +51,9 @@ flowchart LR
     lbc -- "creates / registers pod IPs" --> alb
     acm -- "TLS certificate" --> alb
 
+    pods -- "transactions (APM agent)" --> nr["New Relic"]
+    EKS -- "metrics, events, logs" --> nr
+
     user -- "HTTPS :443" --> alb
     alb -- "HTTP to pod IPs" --> pods
 ```
@@ -120,7 +123,7 @@ flowchart TD
 | `apps/my-app/overlays/dev/` | What is specific to dev (namespace, hostname, APM name, image tag updated by the Image Updater) |
 | `argocd/bootstrap/dev.yml` | Root Application for dev, applied once by hand |
 | `argocd/dev/` | Argo CD `Application` and `ImageUpdater` resources, deployed by the root app |
-| `docs/` | One page per topic: [GitOps structure](docs/gitops-structure.md), [autoscaling](docs/autoscaling.md), [ALB and HTTPS](docs/alb-https.md), [CI checks](docs/ci-checks.md), [rollout postmortem](docs/postmortem-rollout-downtime.md) |
+| `docs/` | One page per topic: [GitOps structure](docs/gitops-structure.md), [autoscaling](docs/autoscaling.md), [ALB and HTTPS](docs/alb-https.md), [monitoring](docs/new-relic.md), [CI checks](docs/ci-checks.md), [rollout postmortem](docs/postmortem-rollout-downtime.md) |
 
 Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`, `acm`) and `envs/dev/dev.tfvars` (for `vpc`, `eks`).
 
