@@ -35,7 +35,7 @@ jobs:
 
     - name: Validate each folder
       run: |
-        for dir in s3 iam ecr acm envs/dev/vpc envs/dev/eks; do
+        for dir in s3 iam ecr acm envs/dev/vpc envs/dev/eks envs/dev/new-relic; do
           echo "== $dir"
           terraform -chdir="$dir" init -backend=false -input=false > /dev/null
           terraform -chdir="$dir" validate

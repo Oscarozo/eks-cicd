@@ -118,23 +118,25 @@ flowchart TD
 | `ecr/` | ECR repositories, one per app, with a lifecycle rule keeping the last 30 tagged images |
 | `acm/` | HTTPS certificate for the app's hostname, validated through a DNS record in Cloudflare |
 | `envs/dev/vpc/` | VPC, public/private subnets, single NAT gateway |
-| `envs/dev/eks/` | EKS cluster, node group, Pod Identity, AWS Load Balancer Controller, Argo CD, Image Updater, New Relic agents |
+| `envs/dev/eks/` | EKS cluster, node group, Pod Identity, AWS Load Balancer Controller, Argo CD, Image Updater |
+| `envs/dev/new-relic/` | New Relic cluster agents, applied after the license key Secret exists |
 | `apps/my-app/base/` | Kubernetes manifests shared by every environment |
 | `apps/my-app/overlays/dev/` | What is specific to dev (namespace, hostname, APM name, image tag updated by the Image Updater) |
 | `argocd/bootstrap/dev.yml` | Root Application for dev, applied once by hand |
 | `argocd/dev/` | Argo CD `Application` and `ImageUpdater` resources, deployed by the root app |
 | `docs/` | One page per topic: [GitOps structure](docs/gitops-structure.md), [autoscaling](docs/autoscaling.md), [ALB and HTTPS](docs/alb-https.md), [monitoring](docs/new-relic.md), [CI checks](docs/ci-checks.md), [rollout postmortem](docs/postmortem-rollout-downtime.md) |
 
-Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`, `acm`) and `envs/dev/dev.tfvars` (for `vpc`, `eks`).
+Shared values: `global.tfvars` (for `s3`, `iam`, `ecr`, `acm`) and `envs/dev/dev.tfvars` (for `vpc`, `eks`, `new-relic`).
 
 ## Setup order
 
 1. `s3` → `iam` → `ecr` → `acm` (global, once; `acm` also needs a DNS record, see below)
-2. `envs/dev/vpc` → `envs/dev/eks`. New Relic needs its license key Secret, see
-   [New Relic license key](#new-relic-license-key)
+2. `envs/dev/vpc` → `envs/dev/eks`
 3. Create the Argo CD repository secret (see below)
 4. Create the root Argo CD Application `apps-dev` (see below)
-5. Point the hostname to the new load balancer (see below)
+5. Create the New Relic license key Secrets, then apply `envs/dev/new-relic`, see
+   [New Relic license key](#new-relic-license-key)
+6. Point the hostname to the new load balancer (see below)
 
 After that, Argo CD manages everything under `argocd/dev/` and `apps/`.
 
@@ -193,29 +195,32 @@ Check Argo CD's UI → Settings → Repositories: the connection should show **S
 
 ### New Relic license key
 
-Terraform installs the New Relic agents, but the license key is added by hand so it never ends up in Git or in the
-Terraform state. Create it in New Relic under **API keys**, with type **Ingest - License**. Then run this and paste the key
-when asked (it isn't shown or saved in the shell history):
+The New Relic agents are installed by `envs/dev/new-relic`, a separate folder from `envs/dev/eks`: the agents can't start
+until the license key Secret exists, and that Secret can only be created once the cluster is up. The key is added by hand
+so it never ends up in Git or in the Terraform state.
+
+Create the key in New Relic under **API keys**, with type **Ingest - License**. The Secret is needed in two namespaces,
+because pods can't read Secrets from other namespaces: `newrelic` for the cluster agents and `my-app` for the app's own
+agent (APM). Both are in `newrelic-license-secret.yml`, kept outside this repo next to `repo-secret.yml`. Its placeholder
+is filled in from your shell, so the key isn't shown or saved in the shell history. Run this once Argo CD has created the
+`my-app` namespace:
 
 ```bash
-kubectl create namespace newrelic
-printf 'License key: '; read -rs NR_KEY; echo
-kubectl create secret generic newrelic-license -n newrelic --from-literal=licenseKey="$NR_KEY"
-unset NR_KEY
-```
-
-The app's own agent (APM) needs the same key in the `my-app` namespace, because pods can't read Secrets from other
-namespaces. Run this once Argo CD has created the namespace:
-
-```bash
-printf 'License key: '; read -rs NR_KEY; echo
-kubectl create secret generic newrelic-license -n my-app --from-literal=licenseKey="$NR_KEY"
-unset NR_KEY
+printf 'License key: '; read -rs NEW_RELIC_LICENSE_KEY; echo; export NEW_RELIC_LICENSE_KEY
+envsubst '${NEW_RELIC_LICENSE_KEY}' < newrelic-license-secret.yml | kubectl apply -f -
+unset NEW_RELIC_LICENSE_KEY
 kubectl rollout restart deployment my-app -n my-app   # pods only read the key when they start
 ```
 
-> On a new cluster, the agents can't start until this Secret exists, and `terraform apply` of `envs/dev/eks` gives up on
-> them after 5 minutes. Create the Secret as soon as the nodes are up, or run `apply` again afterwards.
+Then install the agents:
+
+```bash
+terraform -chdir=envs/dev/new-relic init -backend-config=../state.config
+terraform -chdir=envs/dev/new-relic apply -var-file=../dev.tfvars
+```
+
+> Before destroying `envs/dev/eks`, destroy `envs/dev/new-relic` first, because it needs the cluster to uninstall the
+> agents.
 
 ### HTTPS and DNS
 

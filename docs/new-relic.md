@@ -21,7 +21,7 @@ flowchart LR
 
 | Piece | Where |
 |---|---|
-| Cluster agents (`nri-bundle` Helm chart) | `envs/dev/eks/new-relic.tf`, settings in `envs/dev/eks/values/new-relic.yml` |
+| Cluster agents (`nri-bundle` Helm chart) | `envs/dev/new-relic/new-relic.tf`, settings in `envs/dev/new-relic/values/new-relic.yml` |
 | App agent settings | `apps/my-app/base/deployment.yml` |
 | App name for dev (`my-app-dev`) | `apps/my-app/overlays/dev/new-relic.yml` |
 | App agent itself | `Dockerfile`, `requirements.txt` and `app.py` in `example-cicd-app` |
