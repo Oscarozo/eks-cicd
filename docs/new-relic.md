@@ -25,8 +25,21 @@ flowchart LR
 | App agent settings | `apps/my-app/base/deployment.yml` |
 | App name for dev (`my-app-dev`) | `apps/my-app/overlays/dev/new-relic.yml` |
 | App agent itself | `Dockerfile`, `requirements.txt` and `app.py` in `example-cicd-app` |
+| License key Secrets (both namespaces) | `newrelic-license-secret.yml`, kept outside this repo next to `repo-secret.yml` |
 
-The steps to create the license key Secrets are in the [README](../README.md#new-relic-license-key).
+## Setting it up
+
+The cluster agents have their own Terraform folder, applied after `envs/dev/eks` and after Argo CD has created the
+`my-app` namespace:
+
+1. Create a key in New Relic under **API keys**, with type **Ingest - License**.
+2. Apply the Secret manifest, filling in the key from the shell with `envsubst`. It creates the `newrelic` namespace and
+   the `newrelic-license` Secret in `newrelic` and `my-app`.
+3. Restart `my-app`, because its pods only read the key at startup.
+4. Apply `envs/dev/new-relic`.
+
+The exact commands are in the [README](../README.md#new-relic-license-key). To tear down, destroy `envs/dev/new-relic`
+before `envs/dev/eks`.
 
 ## The cluster
 
@@ -59,6 +72,12 @@ The steps to create the license key Secrets are in the [README](../README.md#new
 ## Decisions
 
 - **The license key is added by hand.** It never reaches Git, the Terraform state or the image.
+- **The cluster agents are in their own Terraform folder, not in `envs/dev/eks`.** The agents can't start without the
+  license key Secret, and that Secret can only be created once the cluster exists. Inside `envs/dev/eks`, `terraform
+  apply` waited 5 minutes for agents that couldn't start, then failed. As a separate step, the Secret is always there
+  first. The folder finds the cluster by name (`dev-main`), so it doesn't read the `eks` state.
+- **The Secret manifest has a placeholder, not the key.** `${NEW_RELIC_LICENSE_KEY}` is filled in by `envsubst` at apply
+  time, from a variable read with `read -s`, so the key isn't in the file, on screen or in the shell history.
 - **The key is optional for the app.** Without it, the pods still start and serve traffic, just unmonitored. A monitoring
   problem shouldn't take the app down.
 - **Only the cluster agent sends logs.** The app agent can do it too, but then every line would arrive twice.
@@ -80,6 +99,14 @@ Operator with AWS Secrets Manager would keep a single copy.
 | Shop traffic | About 1,700 requests in two one-minute runs. No 5xx responses in the first, the only one broken down by status |
 | What gets reported (local test) | A failed checkout is an error. A 401 and a 404 aren't. `/healthz` is ignored |
 | Memory per app pod | 87 MiB of the 256 MiB limit, up from 63 MiB without the agent |
+
+**22 December 2026**, after moving the cluster agents to `envs/dev/new-relic` on a new cluster:
+
+| Check | Result |
+|---|---|
+| Helm release | `newrelic-bundle` (`nri-bundle` 9.0.5) `deployed`, and in the `envs/dev/new-relic` state |
+| Cluster agents | All 8 pods running and ready, no restarts |
+| Secrets | `newrelic-license` in `newrelic` and `my-app`, each with a 40-character key ending in `NRAL` |
 
 ## What it looks like in New Relic
 
@@ -133,4 +160,7 @@ error budget). The shop was built with this in mind:
 | `my-app-dev` isn't in APM | It needs traffic first. Then check the Secret: `kubectl get secret newrelic-license -n my-app` |
 | The Secret was added later | Restart the pods, because they only read it at startup: `kubectl rollout restart deployment my-app -n my-app` |
 | Cluster agents stuck in `CreateContainerConfigError` | The Secret is missing in the `newrelic` namespace |
+| Agents in `CrashLoopBackOff` with `invalid license`, logging gets `403` | The Secret holds something other than the key. A real one is 40 characters and ends in `NRAL`. If it holds the text `${NEW_RELIC_LICENSE_KEY}`, the manifest was applied without `envsubst`. Apply it again as in the README, then `kubectl rollout restart deployment,daemonset -n newrelic` |
+| `terraform apply` hangs for 5 minutes, then fails | The agents aren't becoming ready. Check `kubectl get pods -n newrelic` and the logs of the failing container |
+| `cannot re-use a name that is still in use` | An earlier failed install is still in Helm but not in the Terraform state. Run `helm uninstall newrelic-bundle -n newrelic`, then apply again. The Secret and the namespace stay |
 | The key is right but nothing arrives | The region. Keys that start with `eu` need `region: EU` in `values/new-relic.yml` |
